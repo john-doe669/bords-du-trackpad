@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bords du trackpad</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --fond: #e9ebee; --plan: #f7f8f9; --alu: #dfe2e6; --alu2: #cfd3d8; --encre: #16181c; --doux: #5d636c;
+  --trait: rgba(20,24,30,.13); --creux: rgba(20,24,30,.06); --erreur: #b3261e; --bouton: #16181c; --surbouton: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --fond: #1b1d21; --plan: #24272c; --alu: #33373d; --alu2: #282b30; --encre: #f1f2f4; --doux: #a2a8b1;
+    --trait: rgba(255,255,255,.13); --creux: rgba(255,255,255,.07); --erreur: #ff8a80; --bouton: #f1f2f4; --surbouton: #16181c; }
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; color: var(--encre); background: var(--fond);
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 356px; user-select: none; -webkit-user-select: none; cursor: default; }
+button, input { font: inherit; color: inherit; }
+button { border: 0; background: none; cursor: default; }
+:focus-visible { outline: 2px solid var(--encre); outline-offset: 2px; }
+h2 { font-size: 15px; font-weight: 600; }
+.etiquette { font-weight: 500; }
+.note { color: var(--doux); font-size: 12px; }
+
+/* En-tête : où s'appliquent les emplacements */
+#tete { grid-column: 1 / -1; display: flex; align-items: center; gap: 18px; padding: 10px 20px 10px 24px; background: var(--plan); border-bottom: 1px solid var(--trait); }
+#portees { flex: 1; display: flex; gap: 6px; overflow-x: auto; padding: 3px; scrollbar-width: none; }
+#portees button { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 10px; font-weight: 500; }
+#portees button:hover { background: var(--creux); }
+#portees button[aria-pressed="true"] { background: var(--encre); color: var(--plan); }
+#portees img { width: 18px; height: 18px; }
+#general.pause { opacity: .45; }
+
+/* Trackpad */
+#gauche { display: flex; flex-direction: column; padding: 22px 24px 18px; gap: 18px; min-width: 0; min-height: 0; overflow-y: auto; }
+#pave { position: relative; flex: 1 1 300px; min-height: 270px; border-radius: 22px; background: linear-gradient(var(--alu), var(--alu2));
+  box-shadow: inset 0 0 0 1px var(--trait), inset 0 1px 0 rgba(255,255,255,.35); }
+@media (prefers-color-scheme: dark) { #pave { box-shadow: inset 0 0 0 1px var(--trait); } }
+.place { position: absolute; display: flex; align-items: center; justify-content: center; gap: 7px; border-radius: 13px; font-weight: 500;
+  color: var(--encre); background: color-mix(in srgb, var(--c, transparent) 38%, var(--plan)); box-shadow: inset 0 0 0 1px var(--trait);
+  transition: left .25s, top .25s, width .25s, height .25s, box-shadow .15s; overflow: hidden; }
+.place svg { width: 19px; height: 19px; flex: none; }
+.place[data-f="rien"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--trait); color: var(--doux); }
+.place:hover { box-shadow: inset 0 0 0 1.5px var(--doux); }
+.place[aria-pressed="true"] { box-shadow: inset 0 0 0 2.5px var(--encre); }
+#ecran { position: absolute; border-radius: 10px; overflow: hidden; background: linear-gradient(155deg, #7d97b5, #b9c4cf 55%, #d9d2c8);
+  box-shadow: 0 0 0 5px #0d0d0f, 0 8px 22px rgba(0,0,0,.22); transition: inset .25s; }
+#ecran svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* Général */
+#general { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; flex: none; }
+.segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; padding: 2px; border-radius: 10px; background: var(--creux); margin-top: 7px; }
+.segments button { height: 28px; border-radius: 8px; font-weight: 500; }
+.segments button[aria-checked="true"] { background: var(--plan); box-shadow: 0 0 0 1px var(--trait), 0 1px 3px rgba(0,0,0,.14); }
+.lien { padding: 0; font-weight: 500; text-decoration: underline; text-underline-offset: 2px; }
+.ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 26px; }
+#pauses { grid-column: 1 / -1; }
+#liste { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px 0 7px; border-radius: 9px; background: var(--plan); box-shadow: inset 0 0 0 1px var(--trait); }
+.puce img { width: 18px; height: 18px; }
+.puce button, .rang button { width: 20px; height: 20px; border-radius: 6px; color: var(--doux); font-size: 15px; line-height: 1; }
+.puce button:hover, .rang button:hover:enabled { background: var(--creux); color: var(--encre); }
+.ajouter { height: 30px; padding: 0 12px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--trait); font-weight: 500; }
+.ajouter:hover { background: var(--creux); }
+
+.rang { display: flex; align-items: center; gap: 8px; height: 32px; }
+.rang img { width: 20px; height: 20px; }
+.rang span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rang button:disabled { opacity: .3; }
+#mesapps { margin: 8px 0 4px; }
+#sorties { margin: 7px 0 8px; display: grid; gap: 5px; }
+#sorties button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 11px; border-radius: 10px; background: var(--creux); text-align: left; }
+#sorties button:not(.active):hover:enabled { box-shadow: inset 0 0 0 1px var(--trait); }
+#sorties button b { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sorties button small { font-size: 12px; color: var(--doux); }
+#sorties button.active { box-shadow: inset 0 0 0 2px var(--encre); }
+
+/* Panneau de droite */
+#droite { background: var(--plan); border-left: 1px solid var(--trait); padding: 22px 20px 18px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto; }
+#choix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 4px; }
+#choix h3 { grid-column: 1 / -1; font-size: 12px; font-weight: 500; color: var(--doux); margin-top: 9px; }
+#choix button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 60px; padding: 0 2px; border-radius: 11px; background: var(--creux); font-weight: 500; font-size: 12px; }
+#choix button svg { width: 20px; height: 20px; }
+#choix button small { font-size: 11px; font-weight: 400; color: var(--doux); line-height: 1; }
+#choix button[aria-checked="true"] small { color: inherit; opacity: .8; }
+#choix button:hover { box-shadow: inset 0 0 0 1px var(--trait); }
+#choix button[aria-checked="true"] { background: color-mix(in srgb, var(--c, #888) 42%, var(--plan)); box-shadow: inset 0 0 0 2px var(--encre); }
+#style { display: flex; flex-direction: column; gap: 16px; border-top: 1px solid var(--trait); padding-top: 16px; }
+#couleurs { display: flex; gap: 11px; margin-top: 8px; }
+#couleurs button, #couleurs label { width: 27px; height: 27px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.18); position: relative; }
+#couleurs [aria-checked="true"] { box-shadow: inset 0 0 0 1px rgba(0,0,0,.18), 0 0 0 2px var(--plan), 0 0 0 4px var(--encre); }
+#couleurs label { background: conic-gradient(#ff5f57, #ffd14d, #7be495, #66c7ff, #b98cff, #ff5f57); }
+#couleurs label:focus-within { outline: 2px solid var(--encre); outline-offset: 3px; }
+#couleurs input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 22px; background: none; display: block; }
+input[type=range]::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(var(--encre), var(--encre)) 0 / var(--p, 50%) 100% no-repeat, var(--trait); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 19px; height: 19px; margin-top: -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .5px rgba(0,0,0,.25), 0 1px 4px rgba(0,0,0,.3); }
+.bornes { display: flex; justify-content: space-between; }
+.inter { appearance: none; -webkit-appearance: none; flex: none; width: 38px; height: 22px; border-radius: 11px; background: var(--trait); position: relative; transition: background .15s; }
+.inter::after { content: ""; position: absolute; left: 2px; top: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: left .15s; }
+.inter:checked { background: #34a853; }
+.inter:checked::after { left: 18px; }
+
+/* Pied */
+#pied { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--trait); background: var(--plan); }
+#etat { flex: 1; color: var(--doux); }
+#etat.erreur { color: var(--erreur); }
+#pied button { height: 34px; padding: 0 16px; border-radius: 10px; font-weight: 600; }
+#annuler { box-shadow: inset 0 0 0 1px var(--trait); }
+#annuler:hover { background: var(--creux); }
+#appliquer { background: var(--bouton); color: var(--surbouton); min-width: 112px; }
+#pied button:disabled { opacity: .38; }
+.extra { display: grid; gap: 8px; }
+.extra .ajouter { justify-self: start; }
+.champ { height: 32px; padding: 0 10px; border: 0; border-radius: 9px; background: var(--fond); box-shadow: inset 0 0 0 1px var(--trait); min-width: 0; user-select: text; -webkit-user-select: text; }
+.cote { display: flex; gap: 7px; } .cote .champ { flex: 1; }
+.nombre { width: 62px; text-align: center; }
+#villes { display: grid; gap: 4px; } #villes button { text-align: left; min-height: 32px; padding: 4px 10px; border-radius: 9px; background: var(--creux); }
+#villes button:hover { box-shadow: inset 0 0 0 1px var(--trait); }
+#acces { padding: 11px 13px; border-radius: 12px; background: #ffd14d; color: #16181c; }
+#acces .note { color: inherit; } #acces .ajouter { box-shadow: inset 0 0 0 1.5px rgba(22,24,28,.4); }
+#ambiances { flex: none; margin: 0; width: 196px; }
+#touche { min-width: 128px; height: 32px; padding: 0 12px; border-radius: 9px; background: var(--plan); box-shadow: inset 0 0 0 1px var(--trait); font-weight: 600; letter-spacing: .04em; }
+#touche.ecoute { box-shadow: inset 0 0 0 2px var(--encre); font-weight: 500; letter-spacing: 0; }
+#barres { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; margin-top: 18px; }
+#barres i { display: block; height: 16px; border-radius: 5px; background: var(--c); min-width: 3px; box-shadow: inset 0 0 0 1px var(--trait); } #barres b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Démo, aide, accueil */
+#demo, #aidebtn { flex: none; height: 32px; padding: 0 13px; border-radius: 16px; font-weight: 600; }
+#demo { background: #ffd14d; color: #16181c; }
+#aidebtn { box-shadow: inset 0 0 0 1px var(--trait); font-weight: 500; }
+#aidebtn:hover { background: var(--creux); }
+.pro { display: inline-block; padding: 1px 6px 1.5px; border-radius: 6px; background: #ffd14d; color: #16181c; font-size: 10.5px; font-weight: 600; line-height: 1.3; vertical-align: 1px; margin-left: 5px; }
+#choix button { position: relative; }
+#choix .pro { position: absolute; top: 4px; right: 4px; margin: 0; width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; }
+.place.vivant { animation: vivant .9s; }
+@keyframes vivant { 30% { box-shadow: inset 0 0 0 3px var(--encre), 0 0 0 6px color-mix(in srgb, var(--c) 60%, transparent); } }
+dialog { margin: auto; border: 0; padding: 26px 28px 24px; border-radius: 20px; width: min(560px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: auto; background: var(--plan); color: var(--encre); box-shadow: 0 0 0 1px var(--trait), 0 30px 80px rgba(0,0,0,.35); }
+dialog::backdrop { background: rgba(10,11,13,.45); }
+dialog h2 { font-size: 24px; line-height: 1.15; letter-spacing: -.01em; margin-bottom: 6px; }
+dialog table { width: 100%; border-collapse: collapse; margin: 18px 0 20px; }
+dialog th, dialog td { padding: 8px 0; border-bottom: 1px solid var(--trait); text-align: center; font-weight: 400; }
+dialog th:first-child, dialog td:first-child { text-align: left; }
+dialog thead th { font-weight: 600; } dialog td + td, dialog th + th { width: 84px; }
+.boutons { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.b { height: 34px; padding: 0 16px; border-radius: 10px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--trait); }
+.b:hover { background: var(--creux); }
+.b.plein { background: var(--bouton); color: var(--surbouton); box-shadow: none; }
+.b.danger { color: var(--erreur); }
+.b:disabled { opacity: .4; }
+.infos { margin: 16px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; }
+.infos dt { color: var(--doux); }
+#accueil { position: fixed; inset: 0; z-index: 5; background: #ffd14d; color: #16181c; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 44px; padding: 40px 52px; overflow: auto; }
+#accueil[hidden] { display: none; }
+#accueil h1 { font-size: 42px; line-height: 1.04; letter-spacing: -.025em; margin-bottom: 12px; text-wrap: balance; }
+#accueil > div > p { font-size: 16px; max-width: 36ch; }
+#pas { list-style: none; padding: 0; margin: 24px 0 26px; display: grid; gap: 8px; }
+#pas li { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-radius: 14px; background: rgba(255,255,255,.42); }
+#pas li.la { background: #fff; }
+#pas li.fait { background: #16181c; color: #fff; }
+#pas svg { width: 24px; height: 24px; flex: none; }
+#pas b { display: block; font-weight: 600; font-size: 14px; } #pas span { flex: 1; } #pas i { font-style: normal; font-weight: 600; font-size: 12.5px; }
+#accueil .b { height: 42px; padding: 0 22px; font-size: 15px; } #accueil .b.plein { background: #16181c; color: #fff; } #accueil .b:not(.plein) { box-shadow: inset 0 0 0 1.5px rgba(22,24,28,.35); }
+#accueil :focus-visible { outline-color: #16181c; }
+#dessin { position: relative; aspect-ratio: 1.5; border-radius: 30px; background: #f4f5f6; box-shadow: 0 26px 60px rgba(90,60,0,.28), inset 0 0 0 1px rgba(0,0,0,.08); }
+#dessin .bande { position: absolute; border-radius: 12px; background: var(--c); }
+#dessin .doigt { position: absolute; width: 40px; height: 40px; margin: -20px; border-radius: 50%; background: rgba(22,24,28,.86); box-shadow: 0 0 0 9px rgba(22,24,28,.14); animation: glisse 1.9s cubic-bezier(.45,0,.3,1) infinite; }
+@keyframes glisse { 0% { translate: 0 0; opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { translate: var(--dx) var(--dy); opacity: 0; } }
+#dessin p { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 600; text-align: center; padding: 0 22%; color: #16181c; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header id="tete">
+  <div class="segments" id="ambiances" role="radiogroup" aria-label="Ambiance"></div>
+  <div id="portees" role="group" aria-label="Emplacements pour"></div>
+  <button id="demo">Démo : tout est débloqué</button>
+  <button id="aidebtn">Aide</button>
+  <label class="ligne"><span class="etiquette">Gestes activés</span><input type="checkbox" class="inter" id="actif"></label>
+</header>
+<main id="gauche">
+  <div id="pave" role="group" aria-label="Trackpad : choisis un bord"><div id="ecran" aria-hidden="true"><svg id="apercu"></svg></div></div>
+  <section id="general">
+    <div>
+      <label class="etiquette" for="zone">Largeur des bords sensibles</label>
+      <input type="range" id="zone" min="0.6" max="1.6" step="0.05">
+      <div class="bornes note"><span>Étroits</span><span>Larges</span></div>
+    </div>
+    <div>
+      <span class="etiquette" id="lstyle">Style des animations</span><span class="pro">Pro</span>
+      <div class="segments" id="apparence" role="radiogroup" aria-labelledby="lstyle"></div>
+    </div>
+    <div>
+      <label class="ligne"><span class="etiquette">Vibration du trackpad</span><input type="checkbox" class="inter" id="vibration"></label>
+      <div class="segments" id="force" role="radiogroup" aria-label="Force de la vibration"></div>
+      <p class="note" id="essai" role="status"></p>
+    </div>
+    <div>
+      <label class="ligne"><span class="etiquette">Afficher le pourcentage</span><input type="checkbox" class="inter" id="pourcentage"></label>
+      <p class="note">Le chiffre exact à côté de chaque jauge.</p>
+    </div>
+    <div class="ligne" style="grid-column: 1 / -1">
+      <div><span class="etiquette">Raccourci clavier pour couper ou rallumer les gestes</span><p class="note" id="aidetouche">Clique, puis tape ta combinaison.</p></div>
+      <button id="touche"></button>
+    </div>
+    <div id="pauses">
+      <span class="etiquette">Couper les gestes dans ces apps</span>
+      <div id="liste"></div>
+    </div>
+  </section>
+</main>
+<aside id="droite">
+  <div>
+    <h2 id="titre"></h2>
+    <p class="note" id="aide"></p>
+    <div id="choix" role="radiogroup" aria-labelledby="titre"></div>
+  </div>
+  <label class="ligne"><span class="etiquette">Couper ce bord en deux</span><input type="checkbox" class="inter" id="deux"></label>
+  <div id="listeapps">
+    <span class="etiquette" id="lapps">Apps de la barre</span>
+    <div class="segments" id="modeapps" role="radiogroup" aria-labelledby="lapps"></div>
+    <div id="mesapps"></div>
+  </div>
+  <div class="extra" id="acces" hidden>
+    <strong>Autorisation à donner</strong>
+    <p class="note">macOS doit autoriser « Bords du trackpad » dans Accessibilité pour cette fonction. À refaire après une mise à jour.</p>
+    <button class="ajouter" id="donneracces">Autoriser</button>
+  </div>
+  <div class="extra" id="pomodoro">
+    <div class="ligne"><label for="ptravail">Travail (minutes)</label><input class="champ nombre" id="ptravail" type="number" min="5" max="90"></div>
+    <div class="ligne"><label for="prepos">Pause (minutes)</label><input class="champ nombre" id="prepos" type="number" min="1" max="45"></div>
+    <p class="note">Après 4 périodes de travail, la pause est trois fois plus longue.</p>
+  </div>
+  <div class="extra" id="meteo">
+    <span class="etiquette" id="nomville"></span>
+    <form class="cote" id="chercher"><input class="champ" id="ville" placeholder="Ta ville" aria-label="Ta ville" autocomplete="off"><button class="ajouter">Chercher</button></form>
+    <div id="villes" role="status"></div>
+    <p class="note">Météo fournie par Open-Meteo : seuls le nom de la ville cherchée et sa position leur sont envoyés. Le calendrier reste sur ton Mac.</p>
+  </div>
+  <div class="extra" id="copiesnote"><p class="note">Garde tes 20 dernières copies de texte, en mémoire seulement : tout s'efface quand le Mac redémarre. Les mots de passe marqués comme secrets sont ignorés.</p></div>
+  <div id="listesorties">
+    <span class="etiquette">Sorties trouvées</span>
+    <div id="sorties"></div>
+    <p class="note" id="essaisortie" role="status"></p>
+  </div>
+  <div id="style">
+    <div><span class="etiquette" id="lcouleur">Couleur</span><div id="couleurs" role="radiogroup" aria-labelledby="lcouleur"></div></div>
+    <div><label class="etiquette" for="taille">Taille de l'animation</label><span class="pro">Pro</span>
+      <input type="range" id="taille" min="0.7" max="1.3" step="0.05"><div class="bornes note"><span>Petite</span><span>Grande</span></div></div>
+    <div><label class="etiquette" for="vitesse">Vitesse du réglage</label>
+      <input type="range" id="vitesse" min="0.4" max="2.2" step="0.1"><div class="bornes note"><span>Précise</span><span>Rapide</span></div></div>
+  </div>
+</aside>
+<footer id="pied">
+  <span id="etat" role="status"></span>
+  <button id="annuler">Annuler</button>
+  <button id="appliquer">Appliquer</button>
+</footer>
+<dialog id="offre" aria-labelledby="toffre">
+  <h2 id="toffre">Tout est débloqué</h2>
+  <p>Cette démo donne accès à toutes les fonctions, sans paiement ni limite de temps. L'étiquette <span class="pro" style="margin:0">Pro</span> montre seulement ce qu'une version payante contiendrait.</p>
+  <table>
+    <thead><tr><th scope="col">Fonction</th><th scope="col">Gratuit</th><th scope="col">Pro</th></tr></thead>
+    <tbody id="lignes"></tbody>
+  </table>
+  <button class="b plein" data-fermer>Continuer</button>
+</dialog>
+<dialog id="apropos" aria-labelledby="tapropos">
+  <h2 id="tapropos">Bords du trackpad</h2>
+  <p>Les gestes marchent même quand cette fenêtre est fermée, et reviennent tout seuls au démarrage du Mac.</p>
+  <dl class="infos"><dt>Version</dt><dd id="version">?</dd><dt>Arrière-plan</dt><dd id="fond" role="status">Vérification…</dd></dl>
+  <div class="boutons" id="actions">
+    <button class="b plein" data-fermer>Fermer</button>
+    <button class="b" id="revoir">Revoir l'accueil</button>
+    <button class="b" id="voirstats">Statistiques</button>
+    <button class="b" id="exporter">Exporter mes réglages</button>
+    <button class="b" id="importer">Importer</button>
+    <button class="b" id="relancer">Relancer</button>
+    <button class="b danger" id="enlever">Désinstaller…</button>
+  </div>
+  <div id="sur" hidden>
+    <p style="margin-top:18px"><strong>Désinstaller complètement ?</strong> Les gestes s'arrêtent, tes réglages sont effacés et l'app va à la corbeille.</p>
+    <div class="boutons"><button class="b" id="garder">Garder l'app</button><button class="b danger" id="oui">Désinstaller</button></div>
+  </div>
+</dialog>
+<dialog id="stats" aria-labelledby="tstats">
+  <h2 id="tstats">Tes gestes</h2>
+  <p id="resumestats"></p>
+  <div id="barres"></div>
+  <div class="boutons"><button class="b plein" data-fermer>Fermer</button><button class="b" id="effacerstats">Effacer</button></div>
+</dialog>
+<section id="accueil" aria-labelledby="taccueil" hidden>
+  <div>
+    <h1 id="taccueil">Ton trackpad a des bords magiques</h1>
+    <p id="phrase"></p>
+    <ul id="pas"></ul>
+    <div class="boutons"><button class="b plein" id="commencer">Commencer</button></div>
+  </div>
+  <div id="dessin" aria-hidden="true"></div>
+</section>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const DEFAUT = {
+  version: 1,
+  bords: { gauche: ["ecran", "ecran"], droite: ["clavier", "clavier"], bas: ["apps", "apps"], haut: ["son", "musique"] },
+  fonctions: {
+    ecran: { couleur: "#ffd14d", taille: 1, vitesse: 1 }, clavier: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    son: { couleur: "#7be495", taille: 1, vitesse: 1 }, musique: { couleur: "#ff7b99", taille: 1, vitesse: 1 },
+    apps: { couleur: "#ffffff", taille: 1, vitesse: 1 }, sortie: { couleur: "#7be495", taille: 1, vitesse: 1 },
+    minuteur: { couleur: "#b9a2ff", taille: 1, vitesse: 1 }, chaleur: { couleur: "#ff9a5c", taille: 1, vitesse: 1 },
+    fenetres: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    ranger: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    bureaux: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    onglets: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    zoom: { couleur: "#9edbff", taille: 1, vitesse: 1 },
+    copies: { couleur: "#ffd14d", taille: 1, vitesse: 1 },
+    capture: { couleur: "#ffd14d", taille: 1, vitesse: 1 },
+    raccourcis: { couleur: "#ff9a5c", taille: 1, vitesse: 1 },
+    theme: { couleur: "#b9a2ff", taille: 1, vitesse: 1 },
+    eveil: { couleur: "#ffd14d", taille: 1, vitesse: 1 },
+    externe: { couleur: "#ffd14d", taille: 1, vitesse: 1 },
+    vitesse: { couleur: "#ff7b99", taille: 1, vitesse: 1 },
+    infos: { couleur: "#7be495", taille: 1, vitesse: 1 },
+    pomodoro: { couleur: "#ff7b99", taille: 1, vitesse: 1 },
+    ambiance: { couleur: "#b9a2ff", taille: 1, vitesse: 1 },
+    bruit: { couleur: "#7be495", taille: 1, vitesse: 1 }
+  },
+  actif: true, vibration: true, force: 2, pourcentage: false, apparence: "goutte", zone: 1,
+  apps: { mode: "dock", liste: [] }, exclues: [], profils: [],
+  pomodoro: { travail: 25, repos: 5 }, ville: null, raccourci: null,
+  ambiance: "travail",
+  ambiances: {
+    film: { bords: { gauche: ["ecran", "ecran"], droite: ["son", "son"], bas: ["chaleur", "eveil"], haut: ["sortie", "musique"] }, apparence: "fine", pourcentage: false, vibration: true, force: 1, zone: 1 },
+    jeu: { bords: { gauche: ["ecran", "ecran"], droite: ["son", "son"], bas: ["rien", "rien"], haut: ["rien", "rien"] }, apparence: "verre", pourcentage: false, vibration: false, force: 2, zone: .7 }
+  }
+};
+const AMBIANCES = [["travail", "Travail"], ["film", "Film"], ["jeu", "Jeu"]], CLES_AMBIANCE = ["bords", "apparence", "pourcentage", "vibration", "force", "zone"];
+const NOMS = { rien: "Rien", ecran: "Écran", clavier: "Clavier", son: "Son", sortie: "Sortie", musique: "Musique", apps: "Apps", minuteur: "Minuteur", chaleur: "Chaleur",
+  fenetres: "Fenêtres", ranger: "Ranger", bureaux: "Bureaux", onglets: "Onglets", zoom: "Zoom", copies: "Copies", capture: "Capture", raccourcis: "Raccourcis",
+  theme: "Sombre", eveil: "Éveillé", externe: "Externe", vitesse: "Vitesse", infos: "Infos", pomodoro: "Pomodoro", ambiance: "Ambiance", bruit: "Bruit" };
+const AIDES = {
+  rien: "Ce bord ne fait rien.",
+  fenetres: "Glisse entre les fenêtres de l'app en cours, clique pour passer à l'une d'elles.",
+  ranger: "Glisse pour choisir une place, clique pour y mettre la fenêtre.",
+  bureaux: "Glisse pour changer de bureau.",
+  onglets: "Glisse pour changer d'onglet, dans le navigateur et ailleurs.",
+  zoom: "Glisse pour agrandir ou réduire la page ou le document.",
+  copies: "Glisse dans tes dernières copies, clique pour coller.",
+  capture: "Glisse pour choisir le type de capture, clique pour la faire. Elle est copiée et rangée dans Images > Captures.",
+  raccourcis: "Glisse dans tes raccourcis de l'app Raccourcis, clique pour en lancer un.",
+  theme: "Glisse entre clair et sombre, clique pour choisir.",
+  eveil: "Glisse pour choisir une durée, clique : le Mac ne s'endort pas pendant ce temps.",
+  externe: "Glisse pour régler la luminosité de l'écran branché. Certains écrans ne le permettent pas.",
+  vitesse: "Glisse pour accélérer ou ralentir la lecture. Toutes les apps ne l'acceptent pas.",
+  infos: "Glisse entre batterie, prochain rendez-vous, météo et écouteurs. Clique pour ouvrir.",
+  pomodoro: "Clique pour lancer : travail et pause s'enchaînent tout seuls.",
+  bruit: "Glisse entre transparence, adaptatif, normal et réduction de bruit, puis lève le doigt. Pour les AirPods et Beats compatibles, connectés et portés.",
+  ambiance: "Glisse entre Travail, Film et Jeu, clique pour changer.",
+  ecran: "Glisse pour régler la luminosité de l'écran.",
+  clavier: "Glisse pour régler la lumière du clavier.",
+  son: "Glisse pour régler le volume.",
+  sortie: "Glisse pour choisir où sort le son, puis lève le doigt ou clique.",
+  minuteur: "Glisse pour choisir la durée, clique pour lancer ou arrêter.",
+  chaleur: "Glisse pour réchauffer l'écran, comme Night Shift. Tout en bas, c'est éteint.",
+  musique: "Vite : change de morceau. Lentement : avance ou recule dedans. Clic : pause.",
+  apps: "Glisse pour choisir une app, clique pour l'ouvrir."
+};
+const PALETTE = ["#ffd14d", "#ff9a5c", "#ff7b99", "#7be495", "#9edbff", "#b9a2ff", "#ffffff"];
+const BORDS = ["gauche", "droite", "bas", "haut"];
+const vertical = b => b === "gauche" || b === "droite";
+const t = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ICONES = {
+  rien: `<path ${t} d="M6 12h12"/>`,
+  ecran: `<circle cx="12" cy="12" r="4" fill="currentColor"/><path ${t} d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.5 1.5M16.9 16.9l1.5 1.5M18.4 5.6l-1.5 1.5M7.1 16.9l-1.5 1.5"/>`,
+  clavier: `<rect ${t} x="2.5" y="6" width="19" height="12" rx="2.8"/><path ${t} d="M7 10h.01M12 10h.01M17 10h.01M8.5 14h7"/>`,
+  son: `<path d="M4 9.5h3L11.5 5.500v13L7 14.500H4z" fill="currentColor"/><path ${t} d="M15 9.200a4 4 0 0 1 0 5.600M17.800 6.800a7.500 7.500 0 0 1 0 10.400"/>`,
+  musique: `<path ${t} d="M9 17.500V5.500l10-2v12"/><circle cx="6.700" cy="17.500" r="2.600" fill="currentColor"/><circle cx="16.700" cy="15.500" r="2.600" fill="currentColor"/>`,
+  sortie: `<path ${t} d="M4.500 15v-2.500a7.500 7.500 0 0 1 15 0V15"/><rect x="3" y="13.500" width="4.600" height="7" rx="2" fill="currentColor"/><rect x="16.400" y="13.500" width="4.600" height="7" rx="2" fill="currentColor"/>`,
+  minuteur: `<circle ${t} cx="12" cy="13.500" r="7.500"/><path ${t} d="M12 9.500v4l2.500 1.500M9.500 2.800h5"/>`,
+  fenetres: `<rect ${t} x="3" y="7" width="13" height="11" rx="2"/><path ${t} d="M8 7V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-3"/>`,
+  ranger: `<rect ${t} x="3" y="5" width="18" height="14" rx="2.500"/><path d="M5 7h7v10H5z" fill="currentColor"/>`,
+  bureaux: `<rect ${t} x="7" y="6" width="10" height="12" rx="2"/><path ${t} d="M3.500 8.500v7M20.500 8.500v7"/>`,
+  onglets: `<path ${t} d="M3 19V7a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9zM15 5h4"/>`,
+  zoom: `<circle ${t} cx="10.500" cy="10.500" r="6.500"/><path ${t} d="M15.500 15.500 20.500 20.500M10.500 8v5M8 10.500h5"/>`,
+  copies: `<rect ${t} x="5" y="5" width="14" height="16" rx="2.500"/><path ${t} d="M9 5V3.500h6V5M9 11h6M9 15h4"/>`,
+  capture: `<path ${t} d="M4 8V5.500A1.500 1.500 0 0 1 5.500 4H8M16 4h2.500A1.500 1.500 0 0 1 20 5.500V8M20 16v2.500a1.500 1.500 0 0 1-1.500 1.500H16M8 20H5.500A1.500 1.500 0 0 1 4 18.500V16"/><circle cx="12" cy="12" r="3" fill="currentColor"/>`,
+  raccourcis: `<path d="M13 2.500 5 13.500h5.500L10 21.500l8.500-11.500H13z" fill="currentColor"/>`,
+  theme: `<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" fill="currentColor"/>`,
+  eveil: `<path ${t} d="M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8.500 3v2.500M12.500 3v2.500"/>`,
+  externe: `<rect ${t} x="3" y="4" width="18" height="12" rx="2"/><path ${t} d="M9 20h6M12 16v4"/><circle cx="12" cy="10" r="2.200" fill="currentColor"/>`,
+  vitesse: `<path ${t} d="M4.500 17a8.500 8.500 0 1 1 15 0M12 14l4-4.500"/><circle cx="12" cy="14" r="1.800" fill="currentColor"/>`,
+  infos: `<circle ${t} cx="12" cy="12" r="8.500"/><path ${t} d="M12 11.500V16M12 8h.01"/>`,
+  pomodoro: `<circle ${t} cx="12" cy="14" r="7"/><path ${t} d="M12 7c0-2 1-3.500 3-4M12 7c-1-1.500-2.500-2-4-1.500"/>`,
+  bruit: `<path ${t} d="M7.500 9a4.500 4.500 0 1 1 8.500 2c-1 1.600-2.500 2-2.500 4.500a3 3 0 0 1-5.500 1.500M10.500 9.500a1.700 1.700 0 1 1 2.500 1.500M19 5.500a7 7 0 0 1 0 7"/>`,
+  ambiance: `<path d="M12 3l2.200 5.800L20 11l-5.800 2.200L12 19l-2.200-5.800L4 11l5.800-2.200z" fill="currentColor"/>`,
+  chaleur: `<path ${t} d="M14.500 13.500V5.500a2.500 2.500 0 0 0-5 0v8a4.500 4.500 0 1 0 5 0z"/><circle cx="12" cy="17" r="2.200" fill="currentColor"/><path ${t} d="M12 16V9"/>`,
+  apps: `<rect x="4" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="2" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="2" fill="currentColor"/>`
+};
+const icone = f => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONES[f]}</svg>`;
+const copie = o => JSON.parse(JSON.stringify(o));
+
+const GROUPES = [
+  ["Réglages du Mac", ["ecran", "externe", "clavier", "chaleur", "theme", "eveil"]],
+  ["Son et musique", ["son", "sortie", "bruit", "musique", "vitesse"]],
+  ["Apps et fenêtres", ["apps", "fenetres", "ranger", "bureaux", "onglets", "zoom"]],
+  ["Outils", ["copies", "capture", "raccourcis", "infos", "minuteur", "pomodoro", "ambiance", "rien"]]
+];
+const LISTES = new Set(["sortie", "fenetres", "ranger", "copies", "capture", "raccourcis", "theme", "ambiance", "bruit"]);
+const CARTES = new Set(["bureaux", "onglets", "zoom", "vitesse", "infos"]);
+const ACCES = new Set(["fenetres", "ranger", "bureaux", "onglets", "zoom", "copies"]);
+const GRATUIT = new Set(["rien", "ecran", "clavier", "son", "zoom", "theme"]);
+const LIGNES = [["Écran, clavier, son, zoom, mode sombre", 1], ["Musique, sortie audio et réduction de bruit", 0], ["Apps, fenêtres, bureaux et onglets", 0], ["Copies, captures et raccourcis", 0], ["Infos, minuteur, Pomodoro et veille", 0], ["Ambiances et statistiques", 0], ["Vibration", 1], ["Styles Verre et Barre fine", 0], ["Toutes les couleurs et tailles", 0], ["Réglages différents par app", 0]];
+const pro = '<span class="pro">Pro</span>';
+let portee = -1; /* -1 = partout, sinon indice dans r.profils */
+const B = () => portee < 0 ? r.bords : r.profils[portee].bords;
+let r = copie(DEFAUT), applique = null, sel = { bord: "gauche", m: 0 }, occupe = false, dejaRegle = false;
+
+const entier = b => B()[b][0] === B()[b][1] && !separes.has(b);
+const separes = new Set(); /* bords coupés en deux dont les deux moitiés valent « rien » */
+const fonction = () => B()[sel.bord][sel.m];
+
+function nomPlace(b, m) {
+  const base = { gauche: "Bord gauche", droite: "Bord droit", bas: "Bord du bas", haut: "Bord du haut" }[b];
+  if (entier(b)) return base;
+  return base + (vertical(b) ? (m ? ", moitié haute" : ", moitié basse") : (m ? ", moitié droite" : ", moitié gauche"));
+}
+function court(f) { /* où se trouve cette fonction ? */
+  for (const b of BORDS) if (B()[b].includes(f)) return { gauche: "à gauche", droite: "à droite", bas: "en bas", haut: "en haut" }[b];
+  return "libre";
+}
+
+/* Une fonction n'est qu'à un seul endroit : la choisir ici échange les deux places. */
+function choisir(f) {
+  const avant = fonction();
+  if (f === avant) return;
+  const ici = B()[sel.bord], plein = entier(sel.bord);
+  if (f !== "rien")
+    for (const b of BORDS) {
+      const p = B()[b], autre = p[0] === f && p[1] === f;
+      for (const m of [0, 1]) if (p[m] === f) p[m] = avant;
+      if (!autre && p[0] === "rien" && p[1] === "rien") separes.add(b);
+    }
+  if (plein) ici[0] = ici[1] = f; else ici[sel.m] = f;
+  if (!plein && ici[0] === "rien" && ici[1] === "rien") separes.add(sel.bord);
+  change();
+}
+
+function couper(oui) {
+  const p = B()[sel.bord], f = fonction();
+  separes.delete(sel.bord);
+  if (oui) {
+    p[1 - sel.m] = "rien";
+    if (f === "rien") separes.add(sel.bord);
+  } else {
+    p[0] = p[1] = f;
+    sel.m = 0;
+  }
+  change();
+}
+
+function change() { dessiner(); rejouer(); }
+const pourEnvoi = () => { const c = copie(r); [...c.exclues, ...c.profils, ...c.apps.liste].forEach(a => delete a.icone); return c; };
+const modifie = () => !applique || JSON.stringify(pourEnvoi()) !== applique;
+
+/* ---------- affichage ---------- */
+function curseur(e, v) { e.value = v; e.style.setProperty("--p", (100 * (e.value - e.min) / (e.max - e.min)) + "%"); }
+
+function segments(id, choix, valeur, clic) {
+  $(id).innerHTML = "";
+  for (const [v, nom] of choix) {
+    const e = document.createElement("button");
+    e.setAttribute("role", "radio"); e.setAttribute("aria-checked", v === valeur); e.textContent = nom;
+    e.onclick = () => clic(v);
+    $(id).append(e);
+  }
+}
+function imageApp(a) { if (!a.icone) return ""; const i = new Image(); i.src = a.icone; i.alt = ""; return i; }
+
+function dessinerPortees() {
+  const p = $("portees");
+  p.innerHTML = "";
+  const bouton = (nom, i, a) => {
+    const e = document.createElement("button");
+    e.setAttribute("aria-pressed", portee === i);
+    e.append(a ? imageApp(a) : "", nom);
+    e.onclick = () => { portee = i; separes.clear(); change(); };
+    p.append(e);
+  };
+  bouton("Partout", -1);
+  r.profils.forEach((a, i) => bouton(a.nom, i, a));
+  const plus = document.createElement("button");
+  plus.id = "plusprofil"; plus.innerHTML = "+ Une app à part" + pro; plus.onclick = () => mac({ action: "ajouterApp", but: "profils" });
+  p.append(plus);
+  if (portee >= 0) {
+    const x = document.createElement("button");
+    x.id = "moinsprofil"; x.className = "lien"; x.textContent = "Retirer " + r.profils[portee].nom;
+    x.onclick = () => { r.profils.splice(portee, 1); portee = -1; separes.clear(); change(); };
+    p.append(x);
+  }
+}
+
+function dessinerMesApps() {
+  const l = r.apps.liste, d = $("mesapps");
+  segments("modeapps", [["dock", "Comme le Dock"], ["liste", "Ma liste"]], r.apps.mode, v => { r.apps.mode = v; dessiner(); });
+  d.innerHTML = "";
+  if (r.apps.mode !== "liste") return;
+  l.forEach((a, i) => {
+    const g = document.createElement("div"), n = document.createElement("span");
+    g.className = "rang"; n.textContent = a.nom; g.append(imageApp(a), n);
+    const b = (txt, nom, off, f) => { const e = document.createElement("button"); e.textContent = txt; e.setAttribute("aria-label", nom + " " + a.nom); e.disabled = off; e.onclick = () => { f(); dessiner(); }; g.append(e); };
+    b("↑", "Monter", i === 0, () => l.splice(i - 1, 0, l.splice(i, 1)[0]));
+    b("↓", "Descendre", i === l.length - 1, () => l.splice(i + 1, 0, l.splice(i, 1)[0]));
+    b("×", "Retirer", false, () => l.splice(i, 1));
+    d.append(g);
+  });
+  if (!l.length) { const n = document.createElement("p"); n.className = "note"; n.textContent = "Liste vide : la barre montre le Dock en attendant."; n.style.marginBottom = "8px"; d.append(n); }
+  const plus = document.createElement("button");
+  plus.className = "ajouter"; plus.id = "plusapps"; plus.textContent = "Ajouter des apps"; plus.onclick = () => mac({ action: "ajouterApp", but: "apps" });
+  d.append(plus);
+}
+
+function dessiner() {
+  if (portee >= r.profils.length) portee = -1;
+  dessinerPortees();
+  const pave = $("pave"), L = pave.clientWidth, H = pave.clientHeight, marge = 9, ep = Math.round(24 + 18 * r.zone), trou = 7;
+  pave.querySelectorAll(".place").forEach(e => { e.dataset.vu = ""; });
+  const coin = marge + ep + trou;
+  for (const b of BORDS) {
+    const un = entier(b), long = (vertical(b) ? H : L) - 2 * coin;
+    for (const m of un ? [0] : [0, 1]) {
+      const id = "p-" + b + m, f = B()[b][m];
+      let e = document.getElementById(id);
+      if (!e) {
+        e = document.createElement("button");
+        e.id = id; e.className = "place";
+        e.onclick = () => { sel = { bord: b, m }; change(); };
+        pave.appendChild(e);
+      }
+      e.dataset.vu = "1"; e.dataset.f = f;
+      e.style.setProperty("--c", f === "rien" ? "transparent" : r.fonctions[f].couleur);
+      const l = un ? long : (long - trou) / 2, d = coin + (un ? 0 : (vertical(b) ? 1 - m : m) * (l + trou));
+      const s = e.style;
+      if (vertical(b)) { s.top = d + "px"; s.height = l + "px"; s.width = ep + "px"; s.left = (b === "gauche" ? marge : L - marge - ep) + "px"; }
+      else { s.left = d + "px"; s.width = l + "px"; s.height = ep + "px"; s.top = (b === "haut" ? marge : H - marge - ep) + "px"; }
+      e.innerHTML = icone(f) + (vertical(b) ? "" : `<span>${NOMS[f]}</span>`);
+      e.setAttribute("aria-label", nomPlace(b, m) + " : " + NOMS[f]);
+      e.setAttribute("aria-pressed", sel.bord === b && (un || sel.m === m));
+    }
+  }
+  pave.querySelectorAll('.place[data-vu=""]').forEach(e => e.remove());
+  $("ecran").style.inset = (coin + 16) + "px " + (coin + 20) + "px";
+
+  const f = fonction();
+  $("titre").textContent = nomPlace(sel.bord, sel.m);
+  $("aide").textContent = AIDES[f];
+  $("choix").innerHTML = "";
+  for (const [groupe, membres] of GROUPES) {
+  const g = document.createElement("h3"); g.textContent = groupe; $("choix").appendChild(g);
+  for (const k of membres) {
+    const e = document.createElement("button");
+    e.setAttribute("role", "radio"); e.setAttribute("aria-checked", k === f);
+    if (k !== "rien") e.style.setProperty("--c", r.fonctions[k].couleur);
+    e.innerHTML = icone(k) + `<span>${NOMS[k]}</span>` + (k === "rien" ? "" : `<small>${k === f ? "ici" : court(k)}</small>`) + (!GRATUIT.has(k) ? pro : "");
+    e.onclick = () => { choisir(k); $("choix").querySelector('[aria-checked="true"]').focus({ focusVisible: false }); };
+    $("choix").appendChild(e);
+  }
+  }
+  $("deux").checked = !entier(sel.bord);
+  $("style").hidden = f === "rien";
+  $("style").style.display = f === "rien" ? "none" : "";
+  if (f !== "rien") {
+    const s = r.fonctions[f];
+    $("couleurs").innerHTML = "";
+    for (const c of PALETTE) {
+      const e = document.createElement("button");
+      e.style.setProperty("--c", c); e.setAttribute("role", "radio"); e.setAttribute("aria-checked", s.couleur === c);
+      e.setAttribute("aria-label", { "#ffd14d": "Jaune", "#ff9a5c": "Orange", "#ff7b99": "Rose", "#7be495": "Vert", "#9edbff": "Bleu", "#b9a2ff": "Violet", "#ffffff": "Blanc" }[c]);
+      e.onclick = () => { s.couleur = c; change(); };
+      $("couleurs").appendChild(e);
+    }
+    const autre = document.createElement("label"), perso = document.createElement("input");
+    perso.type = "color"; perso.value = s.couleur; perso.setAttribute("aria-label", "Autre couleur"); autre.title = "Autre couleur";
+    if (!PALETTE.includes(s.couleur)) { autre.setAttribute("aria-checked", "true"); autre.style.background = s.couleur; }
+    perso.oninput = () => { s.couleur = perso.value; autre.style.background = perso.value; pied(); rejouer(true); };
+    perso.onchange = change;
+    autre.appendChild(perso);
+    $("couleurs").appendChild(autre);
+    curseur($("taille"), s.taille); curseur($("vitesse"), s.vitesse);
+  }
+  curseur($("zone"), r.zone);
+  $("vibration").checked = r.vibration;
+  $("force").style.display = r.vibration ? "" : "none";
+  $("pourcentage").checked = r.pourcentage;
+  $("actif").checked = r.actif;
+  segments("force", [[1, "Légère"], [2, "Moyenne"], [3, "Forte"]], r.force, v => { r.force = v; dessiner(); mac({ action: "vibrer", force: v }); });
+  segments("apparence", [["goutte", "Goutte"], ["verre", "Verre"], ["fine", "Barre fine"]], r.apparence, v => { r.apparence = v; change(); });
+  $("listeapps").style.display = f === "apps" ? "" : "none";
+  if (f === "apps") dessinerMesApps();
+  $("acces").hidden = !ACCES.has(f) || acces !== false;
+  $("pomodoro").style.display = f === "pomodoro" ? "" : "none";
+  $("meteo").style.display = f === "infos" ? "" : "none";
+  $("copiesnote").style.display = f === "copies" ? "" : "none";
+  if (document.activeElement !== $("ptravail")) $("ptravail").value = r.pomodoro.travail;
+  if (document.activeElement !== $("prepos")) $("prepos").value = r.pomodoro.repos;
+  $("nomville").textContent = r.ville ? "Météo de " + r.ville.nom : "Météo : choisis ta ville";
+  if (!ecoute) $("touche").textContent = r.raccourci ? r.raccourci.texte : "Aucun";
+  segments("ambiances", AMBIANCES, r.ambiance, changerAmbiance);
+  $("listesorties").style.display = f === "sortie" ? "" : "none";
+  if (f === "sortie" && !sorties) { sorties = []; mac({ action: "sorties" }); }
+  if (f !== "sortie" && !choixSortie) sorties = null; /* relue à la prochaine visite */
+
+  const liste = $("liste");
+  liste.innerHTML = "";
+  r.exclues.forEach((a, i) => {
+    const p = document.createElement("span"), n = document.createElement("span"), x = document.createElement("button");
+    p.className = "puce";
+    if (a.icone) { const im = new Image(); im.src = a.icone; im.alt = ""; p.append(im); }
+    n.textContent = a.nom; x.textContent = "×"; x.setAttribute("aria-label", "Retirer " + a.nom);
+    x.onclick = () => { r.exclues.splice(i, 1); dessiner(); };
+    p.append(n, x); liste.append(p);
+  });
+  const plus = document.createElement("button");
+  plus.id = "ajouter"; plus.className = "ajouter"; plus.textContent = r.exclues.length ? "Ajouter" : "Ajouter une app"; plus.onclick = () => mac({ action: "ajouterApp", but: "exclues" });
+  liste.append(plus);
+  pied();
+}
+
+let message = "";
+function pied() {
+  const m = modifie(), e = $("etat");
+  $("appliquer").disabled = occupe || !m;
+  $("annuler").disabled = occupe || !m || !dejaRegle;
+  $("appliquer").textContent = occupe ? "En cours…" : "Appliquer";
+  e.classList.toggle("erreur", !!message);
+  e.textContent = message || annonce || (occupe ? "" : m ? "Modifications pas encore appliquées" : r.actif ? "Appliqué sur ton Mac" : "Gestes coupés");
+}
+
+/* ---------- aperçu animé ---------- */
+let anim = 0, debut = 0;
+function rejouer(direct) {
+  cancelAnimationFrame(anim);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { image(1, .7); return; }
+  debut = direct ? performance.now() - 900 : performance.now();
+  const pas = h => {
+    const s = (h - debut) / 1000;
+    const sortie = s < 0 ? 0 : 1 - Math.exp(-7 * s) * Math.cos(11 * s);
+    const k = Math.min(1, Math.max(0, (s - .3) / .9));
+    image(sortie, .3 + .45 * k * k * (3 - 2 * k));
+    if (s < 1.6) anim = requestAnimationFrame(pas);
+  };
+  anim = requestAnimationFrame(pas);
+}
+
+function image(sortie, niveau) {
+  const svg = $("apercu"), L = svg.clientWidth, H = svg.clientHeight, f = fonction(), b = sel.bord, vert = vertical(b);
+  svg.setAttribute("viewBox", `0 0 ${L} ${H}`);
+  if (f === "rien" || sortie <= 0) { svg.innerHTML = ""; return; }
+  const st = r.fonctions[f], e = .5 * st.taille, c = st.couleur;
+  const liste = LISTES.has(f), carte = CARTES.has(f), duree = ["minuteur", "eveil", "pomodoro"].includes(f);
+  const FORMES = { apps: vert ? [150, 92] : [235, 108], musique: vert ? [110, 150] : [170, 92] };
+  if (liste) FORMES[f] = vert ? [120, 92] : [150, 108];
+  if (carte || duree) FORMES[f] = vert ? [80, 124] : [120, 74];
+  const [plat, h] = FORMES[f] || [78, 58], jauge = !FORMES[f], flotte = r.apparence !== "goutte", fine = r.apparence === "fine" && jauge;
+  const total = vert ? H : L, p = Math.min(1, sortie), pl = plat * (.7 + .3 * p), hh = flotte ? h + 12 + (sortie - 1) * (h + 34) : h * sortie, pied = pl + 68;
+  let ou = total * (entier(b) ? .5 : (vert ? 1 - sel.m : sel.m) ? .75 : .25);
+  const demi = (plat + 68) * e;
+  ou = 2 * demi > total ? total / 2 : Math.max(demi, Math.min(total - demi, ou));
+  /* u = le long du bord (vers la droite ou le bas), v = distance au bord */
+  const pt = (u, v) => { u = ou + u * e; v *= e; return b === "gauche" ? [v, u] : b === "droite" ? [L - v, u] : b === "haut" ? [u, v] : [u, H - v]; };
+  const P = (u, v) => pt(u, v).map(n => n.toFixed(2)).join(" ");
+  const rect = (u, v, lu, lv, coin, attr) => {
+    const [x1, y1] = pt(u, v), [x2, y2] = pt(u + lu, v + lv);
+    return `<rect x="${Math.min(x1, x2)}" y="${Math.min(y1, y2)}" width="${Math.abs(x2 - x1)}" height="${Math.abs(y2 - y1)}" rx="${coin * e}" ${attr}/>`;
+  };
+  const chiffre = Math.round(niveau * 100) + " %", etiq = (u, v) => { const [x, y] = pt(u, v); return `<text x="${x}" y="${y + 4.5 * e}" font-size="${13 * e}" font-weight="600" text-anchor="middle" fill="#fff">${chiffre}</text>`; };
+  if (fine) {
+    const v = 11 * p, u0 = vert ? 97 - 194 * niveau : -97, un = vert ? 97 - 194 * niveau : -97 + 194 * niveau;
+    svg.innerHTML = `<g opacity="${p}">` + rect(-101, v - 7, 202, 14, 7, 'fill="#0d0d0f" opacity=".72"') + rect(u0, v - 4, 194 * niveau, 8, 4, `fill="${c}"`)
+      + (r.pourcentage ? rect(un - (vert ? 11 : 23), v + 12, vert ? 22 : 46, vert ? 46 : 22, 11, 'fill="#0d0d0f" opacity=".82"') + etiq(un, v + (vert ? 35 : 23)) : "") + "</g>";
+    return;
+  }
+  const noir = `fill="#0d0d0f" fill-opacity="${r.apparence === "verre" ? .62 : 1}"`;
+  let s = flotte ? rect(-plat - 14, hh - h, 2 * plat + 28, h, 26, noir + (r.apparence === "verre" ? ' stroke="#fff" stroke-opacity=".35" stroke-width=".7"' : ""))
+    : `<path d="M${P(-pied, -30)}L${P(-pied, 0)}C${P(-pied + 34, 0)} ${P(-pl - 38, hh)} ${P(-pl, hh)}L${P(pl, hh)}C${P(pl + 38, hh)} ${P(pied - 34, 0)} ${P(pied, 0)}L${P(pied, -30)}Z" fill="#0d0d0f"/>`;
+  s += `<g opacity="${Math.max(0, Math.min(1, (sortie - .45) / .45))}">`;
+  const dessin = (u, v, taille, k) => { const [x, y] = pt(u, v), q = taille * e; return `<svg x="${x - q / 2}" y="${y - q / 2}" width="${q}" height="${q}" viewBox="0 0 24 24" style="position:static;color:${k}">${ICONES[f]}</svg>`; };
+  if (f === "apps") {
+    const n = vert ? 2 : 3, v = hh - (vert ? 46 : 54), glisse = (niveau - .75) * 130;
+    s += rect(-38, v - 38, 76, 76, 19, `fill="${c}" opacity=".2"`);
+    ["#5a8dee", "#f2b33d", "#e8604c", "#58b87a", "#9a7be0", "#4fb6c9", "#d977a8"].forEach((k, i) => {
+      const u = (i - 3) * 64 - glisse, g = Math.abs(u) < 64 ? 60 - 18 * Math.abs(u) / 64 : 42, o = Math.max(0, Math.min(1, n + .7 - Math.abs(u) / 64));
+      s += rect(u - g / 2, v - g / 2, g, g, g * .24, `fill="${k}" opacity="${o}"`);
+    });
+  } else if (liste) {
+    const v = hh - (vert ? 46 : 54);
+    s += rect(-38, v - 38, 76, 76, 19, `fill="${c}" opacity=".2"`) + rect(-30, v - 30, 60, 60, 14, 'fill="#fff" opacity=".14"') + dessin(0, v, 34, c);
+    for (const u of [-68, 68]) s += rect(u - 21, v - 21, 42, 42, 10, 'fill="#fff" opacity=".14"') + `<g opacity=".7">${dessin(u, v, 26, "#fff").replace(ICONES[f], f === "sortie" ? ICONES[u < 0 ? "son" : "ecran"] : `<circle cx="12" cy="12" r="4" fill="currentColor"/>`)}</g>`;
+  } else if (carte) {
+    const [x, y] = pt(0, hh - (vert ? 62 : 37)), cx = vert ? x : x - 72 * e, cy = vert ? y - 32 * e : y, q = 46 * e, i = 30 * e;
+    const mots = { bureaux: "Suivant", onglets: "Suivant", zoom: "Plus grand", vitesse: "1,5×", infos: "82 %" }[f], sous = { bureaux: "Changer de bureau", onglets: "Safari", zoom: "Safari", vitesse: "Podcast", infos: "Mac, encore 6 h 10" }[f];
+    s += `<rect x="${cx - q / 2}" y="${cy - q / 2}" width="${q}" height="${q}" rx="${12 * e}" fill="${c}" opacity=".22"/><svg x="${cx - i / 2}" y="${cy - i / 2}" width="${i}" height="${i}" viewBox="0 0 24 24" style="position:static;color:#fff">${ICONES[f]}</svg>`;
+    const tx = vert ? x : x - 38 * e, an = vert ? "middle" : "start";
+    s += `<text x="${tx}" y="${vert ? y + 20 * e : y + 1 * e}" font-size="${20 * e}" font-weight="600" text-anchor="${an}" fill="#fff">${mots}</text><text x="${tx}" y="${vert ? y + 40 * e : y + 20 * e}" font-size="${13 * e}" text-anchor="${an}" fill="#fff" opacity=".65">${sous}</text>`;
+  } else if (duree) {
+    const [x, y] = pt(0, hh - (vert ? 62 : 37)), k = 2 * Math.PI * 19 * e, cx = vert ? x : x - 62 * e, cy = vert ? y - 32 * e : y;
+    s += `<g fill="none" stroke-width="${4.5 * e}"><circle cx="${cx}" cy="${cy}" r="${19 * e}" stroke="#fff" opacity=".2"/><circle cx="${cx}" cy="${cy}" r="${19 * e}" stroke="${c}" stroke-linecap="round" stroke-dasharray="${k * niveau} ${k}" transform="rotate(-90 ${cx} ${cy})"/></g>`;
+    s += `<text x="${vert ? x : x - 30 * e}" y="${vert ? y + 24 * e : y + 8 * e}" font-size="${24 * e}" font-weight="600" text-anchor="${vert ? "middle" : "start"}" fill="#fff">${f === "eveil" ? "2 h" : f === "pomodoro" ? "24:10" : Math.round(niveau * 33) + " min"}</text>`;
+  } else if (f === "musique") {
+    const [x, y] = pt(0, hh - (vert ? 78 : 48)), q = (a, d, l, k, coin, attr) => `<rect x="${x + a * e}" y="${y + d * e}" width="${l * e}" height="${k * e}" rx="${coin * e}" ${attr}/>`;
+    const X = vert ? -35 : -140, Y = vert ? -82 : -29, tx = vert ? -58 : -66, ty = vert ? 6 : -20, tl = vert ? 116 : 150;
+    s += q(X, Y, vert ? 70 : 58, vert ? 70 : 58, 13, `fill="${c}"`) + q(tx, ty, tl * .8, 10, 5, 'fill="#fff"') + q(tx, ty + 17, tl * .55, 8, 4, 'fill="#fff" opacity=".5"');
+    s += q(tx, ty + 35, tl, 5, 2.5, 'fill="#fff" opacity=".22"') + q(tx, ty + 35, tl * niveau, 5, 2.5, `fill="${c}"`);
+    const bx = vert ? -7 : 112, by = vert ? 56 : -9;
+    s += q(bx, by, 5, 18, 2, 'fill="#fff"') + q(bx + 9, by, 5, 18, 2, 'fill="#fff"');
+  } else {
+    const v = hh - 29, pc = r.pourcentage, l = pc ? (vert ? 100 : flotte ? 80 : 92) : 122;
+    s += vert ? rect(38 - l, v - 6, l, 12, 6, 'fill="#fff" opacity=".2"') + rect(38 - l * niveau, v - 6, l * niveau, 12, 6, `fill="${c}"`) + dessin(64, v, 30, "#fff") + (pc ? etiq(-77, v) : "")
+              : rect(-38, v - 6, l, 12, 6, 'fill="#fff" opacity=".2"') + rect(-38, v - 6, l * niveau, 12, 6, `fill="${c}"`) + dessin(-64, v, 30, "#fff") + (pc ? etiq(flotte ? 66 : 77, v) : "");
+  }
+  svg.innerHTML = s + "</g>";
+}
+
+/* ---------- lien avec le Mac ---------- */
+function mac(m) {
+  if (window.webkit && webkit.messageHandlers && webkit.messageHandlers.mac) webkit.messageHandlers.mac.postMessage(m);
+  else if (window.simuler) window.simuler(m);
+}
+function recevoirReglages(x) {
+  const d = copie(DEFAUT), valides = (src, dst) => { for (const b of BORDS) if (src && Array.isArray(src[b]) && src[b].length === 2 && src[b].every(f => NOMS[f])) dst[b] = src[b]; return dst; };
+  const apps = l => Array.isArray(l) ? l.filter(a => a && a.id && a.nom) : [];
+  if (x && typeof x === "object") {
+    valides(x.bords, d.bords);
+    for (const f in d.fonctions) Object.assign(d.fonctions[f], (x.fonctions || {})[f]);
+    for (const k of ["actif", "vibration", "force", "pourcentage", "apparence", "zone"]) if (typeof x[k] === typeof d[k]) d[k] = x[k];
+    if (x.apps) d.apps = { mode: x.apps.mode === "liste" ? "liste" : "dock", liste: apps(x.apps.liste) };
+    if (x.pomodoro) for (const k of ["travail", "repos"]) if (x.pomodoro[k] > 0) d.pomodoro[k] = x.pomodoro[k];
+    if (x.ville && typeof x.ville.lat === "number" && typeof x.ville.lon === "number") d.ville = { nom: String(x.ville.nom || ""), lat: x.ville.lat, lon: x.ville.lon };
+    if (x.raccourci && typeof x.raccourci.touche === "number") d.raccourci = { touche: x.raccourci.touche, mods: x.raccourci.mods, texte: String(x.raccourci.texte || "") };
+    if (x.ambiances && AMBIANCES.some(a => a[0] === x.ambiance)) {
+      d.ambiance = x.ambiance; d.ambiances = {};
+      for (const [k] of AMBIANCES) if (k !== x.ambiance) {
+        const v = x.ambiances[k] || DEFAUT.ambiances[k] || copie(DEFAUT);
+        d.ambiances[k] = {}; for (const c of CLES_AMBIANCE) d.ambiances[k][c] = c === "bords" ? valides(v.bords, copie(DEFAUT.bords)) : v[c] ?? DEFAUT[c];
+      }
+    }
+    d.exclues = apps(x.exclues);
+    d.profils = apps(x.profils).map(p => ({ ...p, bords: valides(p.bords, copie(d.bords)) }));
+  }
+  r = d; separes.clear(); message = "";
+  dejaRegle = true; /* sans fichier, le programme utilise déjà ces mêmes valeurs par défaut */
+  applique = JSON.stringify(pourEnvoi());
+  change();
+}
+function appsChoisies({ apps, but }) {
+  const l = but === "apps" ? r.apps.liste : r[but];
+  for (const a of apps) {
+    if (l.some(e => e.id === a.id)) continue;
+    l.push(but === "profils" ? { id: a.id, nom: a.nom, icone: a.icone, bords: copie(r.bords) } : a);
+  }
+  if (but === "profils" && apps.length) { portee = l.findIndex(e => e.id === apps[0].id); separes.clear(); change(); }
+  else dessiner();
+}
+function resultatVibration(ok) { $("essai").textContent = ok ? "Tu devrais avoir senti la vibration." : "Aucun trackpad qui vibre n'a été trouvé."; }
+let sorties = null, choixSortie = "";
+function recevoirSorties({ liste, resultat }) {
+  const nom = (sorties || []).find(s => s.cle === choixSortie)?.nom || "Cette sortie";
+  if (resultat) $("essaisortie").textContent = {
+    ok: `Le son sort maintenant par ${nom}.`,
+    gardee: "macOS est revenu sur l'ancienne sortie. Change-la une fois dans Réglages Système > Son.",
+    introuvable: `${nom} ne répond pas. Ouvre son boîtier ou allume-la, puis réessaie.`,
+    refus: "Autorise « Bords du trackpad » dans Réglages Système > Confidentialité et sécurité > Bluetooth, puis réessaie."
+  }[resultat];
+  choixSortie = ""; sorties = liste; dessinerSorties();
+}
+function dessinerSorties() {
+  $("sorties").innerHTML = "";
+  for (const s of sorties || []) {
+    const e = document.createElement("button"), n = document.createElement("b"), t = document.createElement("small");
+    n.textContent = s.nom; e.className = s.etat === "active" ? "active" : ""; e.disabled = !!choixSortie;
+    t.textContent = choixSortie === s.cle ? "En cours…" : { active: "En service", prete: "", absente: "À connecter" }[s.etat];
+    e.append(n, t);
+    e.onclick = () => { if (s.etat === "active") return; choixSortie = s.cle; $("essaisortie").textContent = ""; dessinerSorties(); mac({ action: "choisirSortie", cle: s.cle }); };
+    $("sorties").append(e);
+  }
+}
+/* ---------- ambiances : même règle que dans le programme en arrière-plan ---------- */
+function changerAmbiance(nom) {
+  if (nom === r.ambiance || occupe) return;
+  const propre = !modifie(), rangee = {};
+  for (const c of CLES_AMBIANCE) rangee[c] = copie(r[c]);
+  const voulue = r.ambiances[nom];
+  r.ambiances[r.ambiance] = rangee; delete r.ambiances[nom];
+  for (const c of CLES_AMBIANCE) if (voulue && voulue[c] !== undefined) r[c] = copie(voulue[c]);
+  r.ambiance = nom; portee = -1; separes.clear();
+  change();
+  if (propre) envoyer(pourEnvoi()); /* rien en attente : le changement s'applique tout de suite */
+}
+
+/* ---------- autorisation, météo, Pomodoro ---------- */
+let acces = null;
+function etatAcces(oui) { acces = oui; $("acces").hidden = !ACCES.has(fonction()) || oui; }
+$("donneracces").onclick = () => mac({ action: "demande", quoi: "acces" });
+addEventListener("focus", () => mac({ action: "demande", quoi: "etat" })); /* au retour des Réglages Système */
+for (const [id, k, mini, maxi] of [["ptravail", "travail", 5, 90], ["prepos", "repos", 1, 45]])
+  $(id).onchange = e => { r.pomodoro[k] = Math.max(mini, Math.min(maxi, Math.round(+e.target.value) || DEFAUT.pomodoro[k])); e.target.value = r.pomodoro[k]; pied(); };
+$("chercher").onsubmit = e => { e.preventDefault(); const nom = $("ville").value.trim(); if (!nom) return; $("villes").textContent = "Recherche…"; mac({ action: "ville", nom }); };
+function recevoirVilles(x) {
+  const l = x && Array.isArray(x.results) ? x.results : [];
+  $("villes").textContent = !x ? "Pas de connexion. Réessaie." : l.length ? "" : "Aucune ville trouvée.";
+  for (const v of l) {
+    const e = document.createElement("button");
+    e.textContent = [v.name, v.admin1, v.country].filter(Boolean).join(", ");
+    e.onclick = () => { r.ville = { nom: v.name, lat: Math.round(v.latitude * 100) / 100, lon: Math.round(v.longitude * 100) / 100 }; $("villes").textContent = ""; $("ville").value = ""; dessiner(); };
+    $("villes").append(e);
+  }
+}
+
+/* ---------- raccourci clavier ---------- */
+const TOUCHES = { KeyA: 0, KeyS: 1, KeyD: 2, KeyF: 3, KeyH: 4, KeyG: 5, KeyZ: 6, KeyX: 7, KeyC: 8, KeyV: 9, KeyB: 11, KeyQ: 12, KeyW: 13, KeyE: 14, KeyR: 15, KeyY: 16, KeyT: 17,
+  Digit1: 18, Digit2: 19, Digit3: 20, Digit4: 21, Digit6: 22, Digit5: 23, Digit9: 25, Digit7: 26, Digit8: 28, Digit0: 29, KeyO: 31, KeyU: 32, KeyI: 34, KeyP: 35, KeyL: 37, KeyJ: 38, KeyK: 40,
+  Semicolon: 41, Comma: 43, Slash: 44, KeyN: 45, KeyM: 46, Period: 47, Space: 49, F1: 122, F2: 120, F3: 99, F4: 118, F5: 96, F6: 97, F7: 98, F8: 100, F9: 101, F10: 109, F11: 103, F12: 111 };
+let ecoute = false;
+function finEcoute(texte) { ecoute = false; $("touche").classList.remove("ecoute"); $("aidetouche").textContent = texte || "Clique, puis tape ta combinaison."; dessiner(); }
+$("touche").onclick = () => { ecoute = true; $("touche").classList.add("ecoute"); $("touche").textContent = "Tape…"; $("aidetouche").textContent = "Échap pour annuler, Retour arrière pour l'enlever."; };
+$("touche").onblur = () => { if (ecoute) finEcoute(); };
+$("touche").addEventListener("keydown", e => {
+  if (!ecoute) return;
+  e.preventDefault(); e.stopPropagation();
+  if (e.key === "Escape") return finEcoute();
+  if (e.key === "Backspace" || e.key === "Delete") { r.raccourci = null; return finEcoute(); }
+  if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+  const mods = (e.metaKey ? 256 : 0) + (e.shiftKey ? 512 : 0) + (e.altKey ? 2048 : 0) + (e.ctrlKey ? 4096 : 0);
+  if (!(e.code in TOUCHES)) { $("aidetouche").textContent = "Cette touche n'est pas possible. Essaie une lettre ou un chiffre."; return; }
+  if (!(mods & (256 | 2048 | 4096))) { $("aidetouche").textContent = "Ajoute au moins ⌘, ⌥ ou ⌃."; return; }
+  const lettre = e.code === "Space" ? "Espace" : /^F\d/.test(e.code) ? e.code : /^[a-z0-9,;.\/]$/i.test(e.key) ? e.key.toUpperCase() : e.code.replace(/^(Key|Digit)/, "");
+  r.raccourci = { touche: TOUCHES[e.code], mods, texte: (e.ctrlKey ? "⌃" : "") + (e.altKey ? "⌥" : "") + (e.shiftKey ? "⇧" : "") + (e.metaKey ? "⌘" : "") + lettre };
+  finEcoute("Clique sur Appliquer pour l'utiliser.");
+});
+
+/* ---------- statistiques, export, import ---------- */
+function recevoirStats(x) {
+  const limite = new Date(Date.now() - 30 * 864e5), p = n => String(n).padStart(2, "0"), min = `${limite.getFullYear()}-${p(limite.getMonth() + 1)}-${p(limite.getDate())}`, t = {};
+  for (const j in x || {}) if (j >= min) for (const f in x[j]) if (NOMS[f]) t[f] = (t[f] || 0) + x[j][f];
+  const l = Object.entries(t).sort((a, b) => b[1] - a[1]), total = l.reduce((n, e) => n + e[1], 0);
+  $("resumestats").textContent = total ? `${total.toLocaleString("fr")} ${total > 1 ? "gestes" : "geste"} ces 30 derniers jours. Compté sur ce Mac seulement.` : "Aucun geste compté pour l'instant. Reviens après en avoir fait quelques-uns.";
+  $("barres").innerHTML = l.map(([f, n]) => `<span>${NOMS[f]}</span><i style="width:${100 * n / l[0][1]}%;--c:${r.fonctions[f].couleur}"></i><b>${n.toLocaleString("fr")}</b>`).join("");
+  $("effacerstats").hidden = !total;
+  if (!$("stats").open) { $("apropos").close(); $("stats").showModal(); }
+}
+$("voirstats").onclick = () => mac({ action: "demande", quoi: "stats" });
+$("effacerstats").onclick = () => { mac({ action: "demande", quoi: "effacerStats" }); recevoirStats({}); };
+$("exporter").onclick = () => { $("apropos").close(); mac({ action: "exporter", reglages: pourEnvoi() }); };
+$("importer").onclick = () => { $("apropos").close(); mac({ action: "importer" }); };
+function dire(t) { annonce = t; pied(); setTimeout(() => { annonce = ""; pied(); }, 5000); }
+let annonce = "";
+function importerReglages(x) { const avant = applique; recevoirReglages(x); applique = avant; dessiner(); dire("Réglages importés. Clique sur Appliquer pour les utiliser."); }
+/* Changés ailleurs (raccourci clavier, geste Ambiance) : on suit, sans perdre ce qui est en attente. */
+function rechargerReglages(x) {
+  if (!x) return;
+  if (!modifie()) { const s = sel, p = portee; recevoirReglages(x); sel = s; portee = p; change(); return; }
+  const a = JSON.parse(applique); a.actif = r.actif = x.actif !== false; applique = JSON.stringify(a); dessiner();
+}
+
+let envoye = "", interrupteur = false;
+function envoyer(e) { occupe = true; message = ""; envoye = JSON.stringify(e); pied(); mac({ action: "appliquer", reglages: e }); }
+function resultatApplication(erreur) {
+  occupe = false;
+  message = erreur || "";
+  if (!erreur) applique = envoye;
+  else if (JSON.parse(envoye).actif !== JSON.parse(applique).actif && interrupteur) { r.actif = !r.actif; $("actif").checked = r.actif; }
+  interrupteur = false;
+  pied();
+}
+$("appliquer").onclick = () => envoyer(pourEnvoi());
+/* L'interrupteur agit tout de suite, sans appliquer les autres changements en attente. */
+$("actif").onchange = e => { if (occupe) { e.target.checked = r.actif; return; } r.actif = e.target.checked; interrupteur = true; envoyer({ ...JSON.parse(applique || JSON.stringify(pourEnvoi())), actif: r.actif }); };
+$("pourcentage").onchange = e => { r.pourcentage = e.target.checked; change(); };
+$("annuler").onclick = () => { const toutes = () => [...r.exclues, ...r.profils, ...r.apps.liste]; toutes().forEach(a => { if (a.icone) memoire[a.id] = a.icone; }); r = JSON.parse(applique); toutes().forEach(a => { a.icone = memoire[a.id] || ""; }); separes.clear(); message = ""; change(); };
+$("deux").onchange = e => couper(e.target.checked);
+const memoire = {}; /* icônes déjà reçues */
+$("vibration").onchange = e => { r.vibration = e.target.checked; $("essai").textContent = ""; dessiner(); if (r.vibration) mac({ action: "vibrer", force: r.force }); };
+$("zone").oninput = e => { r.zone = +e.target.value; dessiner(); };
+$("taille").oninput = e => { r.fonctions[fonction()].taille = +e.target.value; curseur(e.target, e.target.value); pied(); rejouer(true); };
+$("vitesse").oninput = e => { r.fonctions[fonction()].vitesse = +e.target.value; curseur(e.target, e.target.value); pied(); };
+addEventListener("resize", () => { dessiner(); image(1, .75); });
+
+/* ---------- démo, aide, accueil ---------- */
+$("lignes").innerHTML = LIGNES.map(([n, g]) => `<tr><td>${n}</td><td>${g ? "Oui" : "Non"}</td><td>Oui</td></tr>`).join("");
+$("demo").onclick = () => $("offre").showModal();
+$("aidebtn").onclick = () => { surDesinstaller(false); $("apropos").showModal(); };
+document.querySelectorAll("[data-fermer]").forEach(b => { b.onclick = () => b.closest("dialog").close(); });
+function surDesinstaller(oui) { $("sur").hidden = !oui; $("actions").style.display = oui ? "none" : ""; }
+$("enlever").onclick = () => { surDesinstaller(true); $("garder").focus(); };
+$("garder").onclick = () => surDesinstaller(false);
+$("oui").onclick = () => { $("oui").disabled = $("garder").disabled = true; $("oui").textContent = "Désinstallation…"; mac({ action: "desinstaller" }); };
+$("relancer").onclick = () => { $("fond").textContent = "Relance…"; $("relancer").disabled = true; mac({ action: "relancer" }); };
+$("revoir").onclick = () => { $("apropos").close(); ouvrirAccueil(); };
+function etatFond(erreur) {
+  $("relancer").disabled = false;
+  $("fond").textContent = erreur || "En marche";
+  if (erreur) { message = erreur; pied(); if (!$("accueil").hidden) $("phrase").textContent = erreur; }
+  else if (message) { message = ""; pied(); }
+}
+function demarrer({ premiere, version }) { $("version").textContent = version + " (démo)"; if (premiere) ouvrirAccueil(); }
+
+let essais = [];
+const VERS = { gauche: "bord gauche", droite: "bord droit", bas: "bord du bas", haut: "bord du haut" };
+function ouvrirAccueil() {
+  /* Trois gestes à essayer, pris dans les emplacements réellement en service. */
+  const places = JSON.parse(applique || JSON.stringify(r)).bords, liste = [];
+  for (const b of ["gauche", "haut", "bas", "droite"]) for (const m of [0, 1]) {
+    const f = places[b][m];
+    if (f !== "rien" && !liste.some(e => e.f === f)) liste.push({ f, b, m, plein: places[b][0] === places[b][1], fait: false });
+  }
+  const vus = new Set();
+  essais = [...liste.filter(e => !vus.has(e.b) && vus.add(e.b)), ...liste].filter((e, i, t) => t.indexOf(e) === i).slice(0, 3);
+  $("accueil").hidden = false;
+  dessinerAccueil();
+  $("commencer").focus({ focusVisible: false });
+}
+function dessinerAccueil() {
+  const suivant = essais.find(e => !e.fait), n = essais.filter(e => e.fait).length;
+  $("phrase").textContent = !essais.length ? "Choisis d'abord une fonction pour un bord, puis clique sur Appliquer."
+    : suivant ? "Pose un doigt tout au bord et glisse le long. Essaie maintenant, sur ton vrai trackpad." : "Tout marche. À toi de choisir ce que fait chaque bord.";
+  $("commencer").textContent = suivant && essais.length ? (n ? "Continuer sans finir" : "Passer") : "Commencer";
+  $("commencer").classList.toggle("plein", !suivant);
+  $("pas").innerHTML = essais.map(e => `<li class="${e.fait ? "fait" : e === suivant ? "la" : ""}">${icone(e.f)}<span><b>${NOMS[e.f]}</b>${vertical(e.b) ? "De bas en haut" : "De gauche à droite"}, ${VERS[e.b]}${e.plein ? "" : vertical(e.b) ? (e.m ? ", moitié haute" : ", moitié basse") : (e.m ? ", moitié droite" : ", moitié gauche")}</span><i>${e.fait ? "Réussi" : ""}</i></li>`).join("");
+  const e = suivant || essais[0], d = $("dessin");
+  if (!e) { d.innerHTML = ""; return; }
+  const v = vertical(e.b), debut = e.plein ? 14 : (v ? 1 - e.m : e.m) ? 52 : 14, long = e.plein ? 72 : 34, c = r.fonctions[e.f].couleur === "#ffffff" ? "#cfd3d8" : r.fonctions[e.f].couleur;
+  const cote = v ? `${e.b === "gauche" ? "left" : "right"}:3%;width:9%;top:${debut}%;height:${long}%` : `${e.b === "haut" ? "top" : "bottom"}:4.500%;height:13%;left:${debut}%;width:${long}%`;
+  const depart = v ? `${e.b === "gauche" ? "left" : "right"}:7.500%;top:${debut + long * .82}%` : `${e.b === "haut" ? "top" : "bottom"}:11%;left:${debut + long * .16}%`;
+  const course = long * .66 / 100 * (v ? d.clientHeight : d.clientWidth);
+  d.innerHTML = `<div class="bande" style="${cote};--c:${c}"></div>` + (suivant ? `<div class="doigt" style="${depart};--dx:${v ? 0 : course}px;--dy:${v ? -course : 0}px"></div>` : "") + `<p>${suivant ? NOMS[e.f] : "Bravo !"}</p>`;
+}
+function gesteFait(f) {
+  for (const b of BORDS) for (const m of [0, 1]) if (B()[b][m] === f) {
+    const e = $("p-" + b + m) || $("p-" + b + "0");
+    if (e) { e.classList.remove("vivant"); void e.offsetWidth; e.classList.add("vivant"); }
+  }
+  const e = essais.find(x => x.f === f && !x.fait);
+  if (!$("accueil").hidden && e) { e.fait = true; dessinerAccueil(); }
+}
+$("commencer").onclick = () => { $("accueil").hidden = true; mac({ action: "accueilVu" }); change(); };
+
+dessiner(); rejouer();
+mac({ action: "pret" });
+mac({ action: "demande", quoi: "etat" });
+</script>
+</body>
+</html>

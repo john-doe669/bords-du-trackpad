@@ -1,0 +1,16 @@
+.DS_Store
+__pycache__/
+/dmg/outils/
+/dmg/sdk/
+/dmg/bin/
+/dmg/disque/
+/dmg/DS_Store
+/dmg/v.hfs
+/dmg/*.o
+/dmg/*.plist
+/dmg/prog.m
+/dmg/pochette.m
+/dmg/icone.png
+/dmg/icone.icns
+/dmg/fond/*.png
+/dmg/fond/*.tiff
